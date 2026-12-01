@@ -1,0 +1,29 @@
+{
+  "_source": "Marvel Fusion hackathon brief (Hackathon_furtherdetails.pdf). Every number here is from the brief unless marked ASSUMPTION.",
+  "lasers": {
+    "351":  {"wl_cm": 0.351e-4, "energy_kJ": 1000.0},
+    "527":  {"wl_cm": 0.527e-4, "energy_kJ": 1500.0},
+    "1053": {"wl_cm": 1.053e-4, "energy_kJ": 2000.0}
+  },
+  "p_max_TW": 330.0,
+  "pulse_window_ns": [0.0, 15.0],
+  "min_point_spacing_ns": 0.1,
+  "max_table_points": 100,
+  "texit_ns": 100.0,
+  "energy_margin": 0.998,
+  "_energy_margin": "ASSUMPTION: deliver 99.8% of the budget so MULTI's reported energy can never exceed it.",
+  "beam": {"nr": 100, "bexp": 8.0, "fwhm_over_R0": 1.78, "rmax_over_R0": 3.55},
+  "fixed_parameters": {"igeo": 3, "flf": 0.06, "model": 0, "zmin": 0.1, "iradia": 1, "ileft": 1, "iright": 0},
+  "dt_density": 0.25,
+  "_dt_density": "ASSUMPTION: cryogenic DT ice at ~19 K is 0.25 g/cm3.",
+  "allowed_ablators": ["Be", "Al", "C", "Mix"],
+  "_allowed_ablators": "No CH, no HDC (brief). C uses the diamond-like-carbon EOS at graphite-like density: ASSUMPTION, confirm with organisers.",
+  "fidelities": {
+    "coarse":  {"n_dt": 100, "ablator_cell_um": 0.5,  "max_ablator_cells": 300, "dt_bout_ns": 0.05, "max_saved_values": 150, "binary": "bin/multi_fast.exe", "timeout_s": 1800},
+    "medium":  {"n_dt": 200, "ablator_cell_um": 0.25, "max_ablator_cells": 800, "dt_bout_ns": 0.05, "max_saved_values": 200, "binary": "bin/multi_fast.exe", "timeout_s": 3600},
+    "scoring": {"n_dt": 400, "ablator_cell_um": 0.15, "dt_bout_ns": 0.02, "max_saved_values": 450, "binary": "bin/multi_std.exe",  "timeout_s": 7200}
+  },
+  "scoring_zoning": {"n_dt": 400, "ablator_cell_um_max": 0.15},
+  "intensity_warning_W_cm2": {"351": 2e15, "527": 1e15, "1053": 3e14},
+  "_intensity_warning": "ASSUMPTION: rough laser-plasma-instability comfort limits (I*lambda^2 ~ 1e14-3e14 W um2/cm2). Warnings only, never block."
+}

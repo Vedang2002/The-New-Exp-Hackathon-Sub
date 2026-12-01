@@ -1,0 +1,21 @@
+{
+  "_comment": "Search space for the fusion campaign. Edit here, not in Python. Pulse: 3 steps (foot p1*p_peak for t1_ns, step p2*p_peak for t2_ns, main step p_peak); the main-step duration is derived by fusion/pulse.py from the energy budget. Per-wavelength 'overrides' narrow bounds or fix values ({\"fix\": v}); undo a fix from the CLI with --free NAME.",
+  "params": {
+    "r_fuel_um":        {"type": "float", "low": 200,   "high": 2500},
+    "ablator_material": {"type": "cat",   "choices": ["Be", "Al", "C"]},
+    "ablator_um":       {"type": "float", "low": 5,     "high": 400,  "log": true},
+    "p_peak_TW":        {"type": "float", "low": 70,    "high": 330},
+    "p1_frac":          {"type": "float", "low": 0.0005, "high": 0.8,  "log": true},
+    "p2_frac":          {"type": "float", "low": 0.005, "high": 1.0,  "log": true},
+    "t1_ns":            {"type": "float", "low": 0.5,   "high": 10},
+    "t2_ns":            {"type": "float", "low": 0.2,   "high": 6},
+    "rise_ns":          {"type": "float", "low": 0.1,   "high": 1.0}
+  },
+  "wavelengths": {
+    "351":  {"energy_MJ": 1.0, "overrides": {"p_peak_TW": {"low": 70},  "ablator_material": {"fix": "Be"}}},
+    "527":  {"energy_MJ": 1.5, "overrides": {"p_peak_TW": {"low": 100}, "ablator_material": {"fix": "Be"}}},
+    "1053": {"energy_MJ": 2.0, "overrides": {"p_peak_TW": {"low": 140}, "ablator_material": {"fix": "Be"}}}
+  },
+  "limits": {"max_power_TW": 330, "laser_window_ns": [0, 15], "energy_fraction": 0.998},
+  "robustness_params": ["p_peak_TW", "p1_frac", "p2_frac", "t1_ns", "t2_ns", "rise_ns"]
+}

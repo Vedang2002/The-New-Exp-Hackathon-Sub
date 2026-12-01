@@ -1,0 +1,13 @@
+{
+ "wavelength_nm": 351,
+ "r_fuel_um": 619.0036117049729,
+ "ablator_material": "Be",
+ "ablator_um": 45.31701104008315,
+ "pulse_family": "ramp",
+ "p_peak_TW": 330.0,
+ "p0_TW": 3.4968349011745454,
+ "tc_ns": 14.636613641463684,
+ "beta": 3.0275151239653075,
+ "pusher_material": "W",
+ "pusher_um": 13.7506569682517
+}

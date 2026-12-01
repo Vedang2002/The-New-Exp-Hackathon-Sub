@@ -1,0 +1,491 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Lab</title>
+<!-- Everything is vendored in /static/vendor so the demo survives bad venue Wi-Fi. -->
+<script src="/static/vendor/gsap.min.js"></script>
+<script src="/static/vendor/plotly.min.js" defer></script>
+<style>
+  @font-face { font-family:"Geist"; src:url(/static/vendor/fonts/geist-latin-wght-normal.woff2) format("woff2-variations");
+               font-weight:100 900; font-display:swap }
+  /* Porcelain: pearl and white, depth from soft shadow and frosted glass, one ultramarine accent.
+     Re-skin for a sponsor by changing these tokens only. */
+  :root {
+    --pearl:#F6F7F9; --paper:#FFFFFF; --mist:#ECEEF3; --ink:#15171C; --slate:#646B78; --faint:#9AA0AC;
+    --accent:#2E4BFF; --accent-soft:rgba(46,75,255,.08); --lilac:#C8C4FF;
+    --crit:#E5484D; --high:#F76808; --med:#E8A400;
+    --hair:rgba(21,23,28,.07);
+    --lift:0 1px 2px rgba(21,23,28,.04), 0 12px 32px -12px rgba(21,23,28,.10);
+    --float:inset 0 1px 0 rgba(255,255,255,.9), 0 2px 6px rgba(21,23,28,.04), 0 48px 96px -36px rgba(21,23,28,.28);
+    --ui:"Geist", "Segoe UI", system-ui, sans-serif; --code:ui-monospace, "Cascadia Code", Consolas, monospace;
+  }
+  * { box-sizing:border-box }
+  [hidden] { display:none !important }
+  #plan { display:contents }
+  html, body { height:100% }
+  body { margin:0; background:var(--pearl); color:var(--ink); font:400 15px/1.5 var(--ui); -webkit-font-smoothing:antialiased; overflow-x:hidden }
+  #bg { position:fixed; inset:0; z-index:-1; width:100%; height:100% }
+  :focus-visible { outline:2px solid var(--accent); outline-offset:2px }
+  button { font:inherit; cursor:pointer }
+  .num { font-variant-numeric:tabular-nums }
+
+  /* ---- header -------------------------------------------------------------------------------- */
+  header { height:60px; display:flex; align-items:center; gap:20px; padding:0 28px }
+  .name { font-size:18px; font-weight:650; letter-spacing:-.02em }
+  .conn { display:flex; align-items:center; gap:8px; color:var(--slate); font-size:13px; padding:5px 11px 5px 9px;
+          border-radius:99px; background:rgba(255,255,255,.6); box-shadow:var(--lift) }
+  .conn i { width:7px; height:7px; border-radius:50%; background:var(--faint) }
+  .conn.live i { background:#16A34A } .conn.demo i { background:var(--med) }
+  .conn.busy { color:var(--accent) } .conn.busy i { background:var(--accent); animation:beat 1s infinite }
+  @keyframes beat { 50% { opacity:.3 } }
+  .state { margin-left:auto; color:var(--slate); font-size:14px }
+  .state b { color:var(--ink); font-weight:600; font-variant-numeric:tabular-nums }
+  .state b.attn { color:var(--accent) }
+  .pill { border:0; border-radius:99px; padding:8px 16px; font-size:13.5px; font-weight:500; background:var(--paper); color:var(--ink); box-shadow:var(--lift) }
+  .pill:hover { box-shadow:0 1px 2px rgba(21,23,28,.05), 0 16px 36px -12px rgba(21,23,28,.18) }
+
+  main { display:grid; grid-template-columns:280px minmax(0,1fr) 360px; height:calc(100vh - 60px); padding:0 0 18px }
+
+  /* ---- left rail ----------------------------------------------------------------------------- */
+  .rail { padding:14px 22px 0 28px; display:flex; flex-direction:column; gap:26px; min-height:0 }
+  .label { display:block; font-size:13px; font-weight:550; color:var(--slate); margin:0 0 10px }
+  textarea { width:100%; min-height:96px; resize:vertical; padding:13px 14px; border-radius:16px; border:0; background:var(--paper);
+             box-shadow:var(--lift); color:var(--ink); font:inherit; font-size:14.5px; line-height:1.45 }
+  textarea:focus { outline:none; box-shadow:0 0 0 3px var(--accent-soft), var(--lift) }
+  textarea::placeholder { color:var(--faint) }
+  .roles { display:flex; flex-wrap:wrap; gap:6px; margin:12px 0 6px }
+  .role { padding:5px 12px; border-radius:99px; border:0; background:transparent; color:var(--slate); font-size:13px; box-shadow:inset 0 0 0 1px var(--hair) }
+  .role:hover { color:var(--ink) }
+  .role[aria-pressed="true"] { background:var(--ink); color:#fff; box-shadow:none }
+  .role-desc { font-size:12.5px; color:var(--faint); min-height:36px; line-height:1.45 }
+  .send { width:100%; margin-top:12px; padding:12px; border:0; border-radius:99px; background:var(--ink); color:#fff; font-weight:550; font-size:14.5px;
+          box-shadow:0 10px 24px -10px rgba(21,23,28,.55) }
+  .send:hover { background:#2A2D35 }
+  .history { flex:1; min-height:0; overflow:auto; margin:0 -8px; padding:0 8px }
+  .req { padding:10px 12px; margin:0 -12px 2px; border-radius:14px; cursor:pointer; transition:background .15s }
+  .req:hover { background:rgba(255,255,255,.7) }
+  .req[aria-current="true"] { background:var(--paper); box-shadow:var(--lift) }
+  .req.child { margin-left:4px; padding-left:18px; position:relative }
+  .req.child::before { content:""; position:absolute; left:6px; top:12px; bottom:12px; width:1.5px; border-radius:1px; background:var(--mist) }
+  .req p { margin:0; font-size:13.5px; line-height:1.4; display:-webkit-box; -webkit-line-clamp:2; line-clamp:2; -webkit-box-orient:vertical; overflow:hidden }
+  .req small { color:var(--faint); font-size:12px }
+  .req small .running { color:var(--accent) } .req small .error { color:var(--crit) }
+
+  /* ---- centre: the stage (white, the largest radius) and the log ---------------------------- */
+  .centre { display:grid; grid-template-rows:minmax(0,2.6fr) minmax(130px,1fr); gap:16px; min-height:0; min-width:0 }
+  .stage { position:relative; min-height:0; padding:22px 74px 12px 30px; display:flex; flex-direction:column;
+           background:var(--paper); border-radius:28px; box-shadow:var(--lift) }
+  .head { display:grid; grid-template-columns:minmax(0,1fr) 190px; gap:20px; align-items:end }
+  .spark { margin:0 } .spark figcaption { font-size:11.5px; color:var(--faint) }
+  .fit { margin:4px 0 0; font-size:12.5px; color:var(--faint) }
+  .stage h1 { margin:0; font-size:34px; line-height:1.08; font-weight:600; letter-spacing:-.035em }
+  .stage .sub { margin:8px 0 0; color:var(--slate); font-size:14.5px; max-width:62ch }
+  .stage .sub b { color:var(--ink); font-weight:600 }
+  .plotwrap { position:relative; flex:1; min-height:200px; margin-top:10px }
+  #map { position:absolute; inset:0 }
+  #reticles { position:absolute; inset:0; pointer-events:none; overflow:visible }
+  .ret circle.ring { fill:rgba(255,255,255,.55); stroke:var(--ink); stroke-width:1.5 } .ret circle.core { fill:var(--accent) }
+  .ret line { stroke:var(--ink); stroke-width:1.5 } .ret text { fill:var(--ink); font:600 13px var(--ui) }
+  .ret.lit circle.ring { stroke:var(--accent); stroke-width:2.4 }
+  #best { height:44px }
+  .views { position:absolute; right:0; top:0; z-index:1; display:flex; padding:3px; border-radius:99px; background:var(--mist) }
+  .views button { background:none; border:0; color:var(--slate); padding:5px 14px; font-size:13px; border-radius:99px }
+  .views button[aria-pressed="true"] { background:var(--paper); color:var(--ink); box-shadow:0 1px 3px rgba(21,23,28,.12) }
+  .invite { margin:auto; max-width:46ch; padding:0 0 40px }
+  .invite h1 { font-size:44px; line-height:1.04 } .invite p { color:var(--slate); margin:14px 0 22px; font-size:16px }
+  .invite button { border:0; background:var(--ink); color:#fff; padding:11px 20px; border-radius:99px; font-weight:550 }
+
+  .log { padding:2px 84px 0 10px; display:flex; flex-direction:column; min-height:0 }
+  .log-head { display:flex; align-items:baseline; gap:10px }
+  .log-head span { color:var(--faint); font-size:12.5px }
+  .scan { height:2px; border-radius:2px; background:var(--mist); overflow:hidden; margin:0 0 8px; visibility:hidden }
+  .scan.on { visibility:visible } .scan i { display:block; height:100%; width:28%; background:linear-gradient(90deg, transparent, var(--accent), transparent) }
+  #trace { overflow:auto; min-height:0; flex:1 }
+  .step { display:grid; grid-template-columns:64px 1fr; gap:10px; padding:6px 0 }
+  .step + .step { border-top:1px solid var(--hair) }
+  .step time { color:var(--faint); font-size:12px; font-variant-numeric:tabular-nums; padding-top:2px }
+  .step .what { font-size:13.5px } .step .what em { font-style:normal; color:var(--slate) } .step .what b { font-weight:600 }
+  .step.tool_call .what b { color:var(--accent) } .step.error .what b { color:var(--crit) }
+  .step pre { margin:4px 0 0; font:12px/1.5 var(--code); color:#3B404B; white-space:pre-wrap; word-break:break-word;
+              max-height:3.1em; overflow:hidden; cursor:pointer; -webkit-mask:linear-gradient(#000 55%, transparent); mask:linear-gradient(#000 55%, transparent) }
+  .step pre.open { max-height:none; -webkit-mask:none; mask:none }
+  .step.think pre, .step.human pre { font:13.5px/1.5 var(--ui); color:var(--ink); max-height:none; -webkit-mask:none; mask:none; cursor:default }
+
+  /* ---- right: the decision sheet, white frosted glass floating over the stage's edge -------- */
+  .sheet { margin:0 22px 0 -60px; padding:24px 22px 18px; border-radius:24px; background:rgba(255,255,255,.58);
+           backdrop-filter:blur(26px) saturate(180%); -webkit-backdrop-filter:blur(26px) saturate(180%);
+           box-shadow:var(--float); overflow:auto; min-height:0; position:relative; z-index:2 }
+  .sheet section + section { margin-top:24px }
+  .sheet h2 { font-size:19px; font-weight:600; letter-spacing:-.02em; margin:0 0 4px }
+  .sheet .hint { color:var(--slate); font-size:13px; margin:0 0 12px; line-height:1.45 }
+  .next { display:grid; grid-template-columns:34px 1fr; gap:3px 10px; padding:12px; margin:0 -12px 4px; border-radius:16px; transition:background .2s }
+  .next:hover, .next.lit { background:rgba(255,255,255,.85); box-shadow:var(--lift) }
+  .next .rank { grid-row:span 3; width:28px; height:28px; border-radius:50%; display:grid; place-items:center;
+                font-size:13px; font-weight:600; color:#fff; background:var(--ink) }
+  .next:first-child .rank { background:var(--accent) }
+  .next .set { font-size:14px; font-weight:500 } .next .set span { color:var(--slate); font-weight:400 }
+  .next .pred { font-size:13px; color:var(--slate) } .next .pred b { color:var(--ink); font-weight:600 }
+  .gain { height:4px; border-radius:2px; margin-top:4px; background:linear-gradient(90deg, var(--lilac), var(--accent)) }
+  .ask { background:var(--paper); border-radius:16px; padding:14px; margin-bottom:10px; box-shadow:var(--lift) }
+  .ask b { display:block; font-weight:600 } .ask p { margin:2px 0 10px; color:var(--slate); font-size:13px }
+  .ask pre { margin:0 0 12px; padding:10px; border-radius:10px; background:var(--pearl); font:12px/1.45 var(--code); color:#3B404B; white-space:pre-wrap; max-height:110px; overflow:auto }
+  .ask .row { display:flex; gap:8px }
+  .ask .yes { flex:1; border:0; border-radius:99px; padding:9px; background:var(--ink); color:#fff; font-weight:550 }
+  .ask .no { flex:1; border:0; border-radius:99px; padding:9px; background:var(--mist); color:var(--ink) }
+  .prob { padding:11px 12px 11px 14px; margin:0 -12px 6px; border-radius:14px; position:relative }
+  .prob::before { content:""; position:absolute; left:2px; top:14px; width:6px; height:6px; border-radius:50%; background:var(--faint) }
+  .prob.critical::before { background:var(--crit) } .prob.high::before { background:var(--high) } .prob.medium::before { background:var(--med) }
+  .prob b { font-weight:600 } .prob p { margin:3px 0; font-size:13.5px; color:#3B404B } .prob small { color:var(--faint); font-size:12px }
+  .prob .sev { font-size:12.5px; font-weight:550; margin-right:6px }
+  .critical .sev { color:var(--crit) } .high .sev { color:var(--high) } .medium .sev { color:var(--med) } .low .sev { color:var(--slate) }
+  .none { color:var(--faint); font-size:13.5px; margin:4px 0 }
+
+  .toast { position:fixed; left:50%; bottom:28px; transform:translateX(-50%); padding:11px 18px; border-radius:99px;
+           background:var(--ink); color:#fff; font-size:14px; opacity:0; pointer-events:none; z-index:9; box-shadow:0 16px 40px -12px rgba(21,23,28,.5) }
+  ::-webkit-scrollbar { width:6px; height:6px } ::-webkit-scrollbar-thumb { background:rgba(21,23,28,.12); border-radius:3px }
+
+  @media (max-width:1100px) {
+    main { grid-template-columns:1fr; height:auto; gap:18px } .rail { padding:8px 16px }
+    .centre { grid-template-rows:auto auto; padding:0 12px } .stage { min-height:540px; padding:22px 18px }
+    .log { padding:0 8px; max-height:420px } .views { right:18px } .sheet { margin:0 12px } .state { display:none }
+  }
+  @media (prefers-reduced-motion:reduce) { #bg { display:none } }
+</style>
+</head>
+<body>
+<canvas id="bg" aria-hidden="true"></canvas>
+<header>
+  <div class="name" id="app-name">Agent Lab</div>
+  <div class="conn" id="conn"><i></i><span id="conn-t">Connecting</span></div>
+  <div class="state" id="state"></div>
+  <a class="pill" href="/cockpit" style="text-decoration:none">Compression cockpit</a>
+  <button class="pill" onclick="sync()">Check for new data</button>
+</header>
+
+<main>
+  <aside class="rail">
+    <form onsubmit="run(event)">
+      <label class="label" for="goal">Ask the agents</label>
+      <textarea id="goal" required placeholder="Which three experiments should we run next, and why?"></textarea>
+      <div class="roles" id="roles" role="group" aria-label="Agent"></div>
+      <div class="role-desc" id="role-desc"></div>
+      <button class="send">Send to the agents</button>
+    </form>
+    <div class="history"><span class="label">Earlier requests</span><div id="runs"></div></div>
+  </aside>
+
+  <div class="centre">
+    <section class="stage" id="stage">
+      <div class="invite" id="invite">
+        <h1>No experiments planned yet</h1>
+        <p>Drop the lab's results into the data folder, then ask the scientist which runs are worth the lab's time.</p>
+        <button onclick="prefill()">Ask which experiments to run next</button>
+      </div>
+      <div id="plan" hidden>
+        <div class="head">
+          <h1 id="p-title">Where to look next</h1>
+          <figure class="spark"><div id="best"></div><figcaption>Best result after each experiment</figcaption></figure>
+        </div>
+        <p class="sub" id="p-sub"></p>
+        <div class="plotwrap"><div id="map"></div><svg id="reticles"></svg>
+          <div class="views" id="views" role="group" aria-label="View">
+            <button aria-pressed="true" data-v="map">Map</button><button aria-pressed="false" data-v="3d">3D</button>
+          </div></div>
+        <p class="fit" id="p-fit"></p>
+      </div>
+    </section>
+    <section class="log">
+      <div class="log-head"><span class="label" style="margin:0 0 6px">Agent log</span><span id="log-meta"></span></div>
+      <div class="scan" id="scan"><i></i></div>
+      <div id="trace"><p class="none">Every step an agent takes shows up here, as it happens.</p></div>
+    </section>
+  </div>
+
+  <aside class="sheet">
+    <section><h2>Run these next</h2><p class="hint" id="next-hint">The agent's picks appear here once it has planned.</p><div id="next"></div></section>
+    <section><h2>Waiting for you</h2><div id="approvals"><p class="none">Nothing needs your decision.</p></div></section>
+    <section><h2>Problems found</h2><div id="findings"><p class="none">None so far.</p></div></section>
+  </aside>
+</main>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+/* Words the audience sees. Change these, not the logic. */
+const KIND = { goal:"Goal", think:"Thinking", tool_call:"Action", tool_result:"Result", human:"Your decision", error:"Problem" };
+const ACTION = { list_files:"looked at the data", read_file:"read a file", search_files:"searched the data",
+  ask_document:"read a document", table_stats:"checked data quality", suggest_next_experiments:"planned the next experiments",
+  record_finding:"recorded a problem", delegate:"handed work to a specialist", send_email:"drafted a message" };
+const STATUS = { running:"working", done:"done", error:"failed", stopped:"stopped" };
+const SCALE = [[0,"#F6F7F9"],[.25,"#E6E8F6"],[.5,"#C8C4FF"],[.72,"#8C8BFF"],[.9,"#2E4BFF"],[1,"#14208F"]];
+const INK = "#15171C", SLATE = "#646B78", ACCENT = "#2E4BFF";
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const api = (p, o) => fetch(p, o).then(r => r.json());
+const num = v => typeof v !== "number" ? esc(v) : Math.abs(v) >= 1000 ? v.toLocaleString(undefined, {maximumFractionDigits:0}) : String(+v.toPrecision(4));
+const plural = (n, one, many, attn) => `<b class="${n && attn ? "attn" : ""}">${n}</b> ${n === 1 ? one : many}`;
+// ?still in the URL skips motion: for screenshots, backup slides and slow projector laptops
+const still = matchMedia("(prefers-reduced-motion: reduce)").matches || new URLSearchParams(location.search).has("still");
+let selected = null, role = "scientist", roles = {}, seen = new Set(), memo = {}, plan = null, view = "map", orbit = null;
+
+const changed = (k, v) => { const s = JSON.stringify(v); if (memo[k] === s) return false; memo[k] = s; return true; };
+function toast(t) { const el = $("toast"); el.textContent = t;
+  gsap.killTweensOf(el); gsap.fromTo(el, {opacity:0, y:8}, {opacity:1, y:0, duration:.25}); gsap.to(el, {opacity:0, delay:2.4, duration:.4}); }
+
+async function refresh() {
+  const s = await api("/api/summary");
+  const runs = await api("/api/runs");
+  const busy = runs.some(r => r.status === "running");
+  $("conn").className = "conn " + (s.dry_run ? "demo" : "live") + (busy ? " busy" : "");
+  $("conn-t").textContent = busy ? "Agents working" : s.dry_run ? "Demo mode: add an API key to run real agents" : `Connected to ${s.model}`;
+  if (changed("state", [s.files, s.findings_open, s.approvals_pending, s.tool_calls]))
+    $("state").innerHTML = `${plural(s.files, "data file", "data files")}, ${plural(s.tool_calls, "agent action", "agent actions")}, `
+      + `${plural(s.findings_open, "problem found", "problems found")}, ${plural(s.approvals_pending, "waiting for you", "waiting for you", true)}`;
+  window.bgEnergy && window.bgEnergy(busy ? 1 : 0);
+
+  if (selected === null && runs.length) selected = (runs.find(r => !r.parent_id) || runs[0]).id;
+  if (changed("runs", [runs.map(r => [r.id, r.status]), selected]))
+    $("runs").innerHTML = runs.map(r => `<div class="req ${r.parent_id ? "child" : ""}" aria-current="${r.id === selected}" onclick="pick(${r.id})"
+      tabindex="0" onkeydown="if(event.key==='Enter')pick(${r.id})"><p>${esc(r.goal)}</p>
+      <small>${r.parent_id ? "handed to " : ""}${esc(r.role)}, <span class="${r.status}">${STATUS[r.status] || esc(r.status)}</span></small></div>`).join("")
+      || '<p class="none">Nothing asked yet.</p>';
+  if (selected) await refreshTrace();
+  await refreshPlan();
+
+  const ap = (await api("/api/approvals")).filter(a => a.status === "pending");
+  if (changed("ap", ap.map(a => a.id)))
+    $("approvals").innerHTML = ap.map(a => { const i = JSON.parse(a.input); return `<div class="ask" id="ap-${a.id}">
+      <b>The agent ${esc(ACTION[a.tool] || a.tool)}</b><p>${esc(a.reason || i.reason)}</p>
+      <pre>${esc(Object.entries(i).filter(([k]) => k !== "reason").map(([k, v]) => `${k}: ${typeof v === "string" ? v : JSON.stringify(v)}`).join("\n"))}</pre>
+      <div class="row"><button class="yes" onclick="decide(${a.id},'approve')">Approve</button><button class="no" onclick="decide(${a.id},'reject')">Reject</button></div></div>`}).join("")
+      || '<p class="none">Nothing needs your decision.</p>';
+  const f = await api("/api/findings");
+  if (changed("f", f.map(x => x.id)))
+    $("findings").innerHTML = f.map(x => `<div class="prob ${esc(x.severity)}"><span class="sev">${esc(x.severity[0].toUpperCase() + x.severity.slice(1))}</span><b>${esc(x.title)}</b>
+      <p>${esc(x.detail)}</p><small>Evidence: ${esc(x.source)}</small></div>`).join("") || '<p class="none">None so far.</p>';
+}
+
+async function refreshTrace() {
+  const r = await api(`/api/runs/${selected}`), box = $("trace");
+  $("scan").classList.toggle("on", r.status === "running");
+  $("log-meta").textContent = `${r.role}, ${STATUS[r.status] || r.status}`;
+  if (box.dataset.run != selected) { box.innerHTML = ""; box.dataset.run = selected; seen = new Set(); }
+  const added = [];
+  const line = (cls, ts, what, body) => { const el = document.createElement("div"); el.className = "step " + cls;
+    el.innerHTML = `<time>${esc((ts || "").slice(11, 19))}</time><div><div class="what">${what}</div>${body ? `<pre>${esc(body)}</pre>` : ""}</div>`;
+    const pre = el.querySelector("pre"); if (pre && !["think", "human"].includes(cls)) pre.onclick = () => pre.classList.toggle("open");
+    box.appendChild(el); added.push(el); };
+  for (const st of r.steps) {
+    if (seen.has(st.id)) continue; seen.add(st.id);
+    let body = st.payload; try { body = JSON.stringify(JSON.parse(body), null, 1); } catch {}
+    const name = ACTION[st.name] || st.name;
+    if (st.kind === "goal") line("goal", st.ts, `<b>Goal</b>`, body);
+    else if (st.kind === "think") line("think", st.ts, `<em>Thinking</em>`, body);
+    else if (st.kind === "tool_call") line("tool_call", st.ts, `<b>${esc(name[0].toUpperCase() + name.slice(1))}</b>`, body);
+    else if (st.kind === "tool_result") line("tool_result", st.ts, `<em>Result of</em> ${esc(name)}`, body);
+    else line(st.kind, st.ts, `<b>${esc(KIND[st.kind] || st.kind)}</b> ${esc(st.name)}`, body);
+  }
+  if (r.summary && !seen.has("sum")) { seen.add("sum"); line("human", r.ended, "<b>Summary</b>", r.summary); }
+  if (added.length) { if (!still) gsap.from(added, {opacity:0, duration:.3, stagger:.04}); box.scrollTo({top:box.scrollHeight, behavior:"smooth"}); }
+}
+
+/* ---- the map ----------------------------------------------------------------------------- */
+const AX = {gridcolor:"rgba(21,23,28,.05)", zeroline:false, linecolor:"rgba(21,23,28,.12)", tickfont:{size:11, color:SLATE}, title:{font:{size:12.5, color:SLATE}}};
+const BASE = () => ({paper_bgcolor:"rgba(0,0,0,0)", plot_bgcolor:"rgba(0,0,0,0)", showlegend:false,
+  font:{family:"Geist, system-ui", color:SLATE, size:12}, margin:{l:56, r:8, t:6, b:42},
+  hoverlabel:{bgcolor:"#FFFFFF", bordercolor:"rgba(21,23,28,.08)", font:{family:"Geist", color:INK, size:12.5}}});
+const CFG = {displayModeBar:false, responsive:true};
+const axis = (t, extra) => ({...AX, ...extra, title:{...AX.title, text:t}});
+
+async function refreshPlan() {
+  const p = await api("/api/plan");
+  if (!p.plan || !window.Plotly || !changed("plan", p.ts)) return;
+  plan = p.plan; const P = plan, T = P.target, F = P.features, maxi = P.direction !== "minimize", b = P.best_so_far;
+  $("invite").hidden = true; $("plan").hidden = false;
+  $("p-fit").textContent = P.model_fit_cv_r2 == null ? "Too few finished runs to test the model yet, so treat these picks as exploration."
+    : P.model_fit_cv_r2 >= .5 ? `Shading is the model's predicted ${T}. On held-out runs it explains ${Math.round(P.model_fit_cv_r2 * 100)} % of the variation.`
+    : "The model is mostly guessing here, so these picks favour exploring.";
+  $("p-sub").innerHTML = `Aiming for ${maxi ? "higher" : "lower"} ${esc(T)}. Best so far is <b class="num">${num(b[T])}</b>, from ${P.trained_on} finished experiments.`;
+  $("views").hidden = F.length !== 2;
+  if (F.length !== 2) view = "map";
+  drawNextList();
+  draw(true);
+  drawBest();
+}
+
+function draw(fresh) {
+  const P = plan, T = P.target, F = P.features, L = P.landscape, obs = P.observed, sug = P.suggestions, layout = BASE();
+  const wrap = document.querySelector(".plotwrap"); layout.width = wrap.clientWidth; layout.height = wrap.clientHeight;
+  stopOrbit(); $("reticles").style.display = view === "map" ? "" : "none";
+  let traces;
+  if (F.length === 2 && view === "3d") {
+    traces = [{type:"surface", x:L.axes[0], y:L.axes[1], z:L.mean, colorscale:SCALE, showscale:false, opacity:.97,
+               lighting:{ambient:.75, diffuse:.5, specular:.25, roughness:.6}, contours:{z:{show:true, usecolormap:true, width:1}},
+               hovertemplate:`${T} %{z:.4g}<extra></extra>`},
+      {type:"scatter3d", mode:"markers", x:obs.map(o => o[F[0]]), y:obs.map(o => o[F[1]]), z:obs.map(o => o[T]),
+       marker:{size:4, color:"#FFFFFF", line:{color:INK, width:1.5}}},
+      {type:"scatter3d", mode:"markers+text", x:sug.map(s => s[F[0]]), y:sug.map(s => s[F[1]]), z:sug.map(s => s.predicted),
+       text:sug.map((_, i) => String(i + 1)), textfont:{color:INK, size:14}, textposition:"top center",
+       marker:{size:7, color:ACCENT, symbol:"diamond"}}];
+    const sc = {...AX, backgroundcolor:"rgba(0,0,0,0)", showbackground:false};
+    layout.scene = {xaxis:{...sc, title:{text:F[0]}}, yaxis:{...sc, title:{text:F[1]}}, zaxis:{...sc, title:{text:T}},
+                    camera:{eye:{x:1.6, y:-1.5, z:.9}}, aspectmode:"manual", aspectratio:{x:1.25, y:1, z:.6}};
+    layout.margin = {l:0, r:0, t:0, b:0};
+  } else if (F.length === 2) {
+    traces = [{type:"contour", x:L.axes[0], y:L.axes[1], z:L.mean, colorscale:SCALE, showscale:false, ncontours:16,
+               contours:{coloring:"heatmap"}, line:{width:.6, color:"rgba(255,255,255,.55)"},
+               hovertemplate:`${F[0]} %{x:.4g}<br>${F[1]} %{y:.4g}<br>${T} predicted %{z:.4g}<extra></extra>`},
+      {type:"scatter", mode:"markers", x:obs.map(o => o[F[0]]), y:obs.map(o => o[F[1]]),
+       customdata:obs.map(o => o[T]), hovertemplate:`finished run<br>${T} %{customdata:.4g}<extra></extra>`,
+       marker:{size:8, color:"#FFFFFF", line:{color:INK, width:1.4}}}];
+    layout.xaxis = axis(F[0]); layout.yaxis = axis(F[1]);
+  } else if (F.length === 1) {
+    const x = L.axes[0], m = L.mean, s = L.sd;
+    traces = [{x:[...x, ...x.slice().reverse()], y:[...m.map((v, i) => v + s[i]), ...m.map((v, i) => v - s[i]).reverse()],
+               fill:"toself", fillcolor:"rgba(200,196,255,.45)", line:{width:0}, hoverinfo:"skip"},
+      {x, y:m, mode:"lines", line:{color:ACCENT, width:2.5}, hovertemplate:`${F[0]} %{x:.4g}<br>predicted %{y:.4g}<extra></extra>`},
+      {x:obs.map(o => o[F[0]]), y:obs.map(o => o[T]), mode:"markers", marker:{size:8, color:"#FFFFFF", line:{color:INK, width:1.4}},
+       hovertemplate:`finished run<br>%{y:.4g}<extra></extra>`}];
+    layout.xaxis = axis(F[0]); layout.yaxis = axis(T);
+  } else {
+    const rows = [...obs.map(o => ({...o, _n:0})), ...sug.map(s => ({...s, [T]:s.predicted, _n:1}))];
+    traces = [{type:"parcoords", line:{color:rows.map(r => r[T]), colorscale:SCALE},
+               dimensions:[...F, T].map(d => ({label:d, values:rows.map(r => r[d])})), labelfont:{color:INK}}];
+    layout.margin = {l:50, r:50, t:34, b:16};
+  }
+  Plotly.react("map", traces, layout, CFG).then(() => {
+    const gd = $("map");
+    if (!gd._retBound) { gd._retBound = true; gd.on("plotly_afterplot", () => placeReticles(false)); gd.on("plotly_relayouting", stopOrbit); }
+    if (view === "3d") startOrbit(); else placeReticles(fresh);
+  });
+}
+
+function placeReticles(animate) {
+  const svg = $("reticles"), gd = $("map"), P = plan;
+  if (!P || view !== "map" || P.features.length > 2 || !gd._fullLayout || !gd._fullLayout.xaxis) { svg.innerHTML = ""; return; }
+  const fl = gd._fullLayout, sz = fl._size, F = P.features;
+  const pos = P.suggestions.map(s => [sz.l + fl.xaxis.l2p(s[F[0]]), sz.t + fl.yaxis.l2p(F.length === 2 ? s[F[1]] : s.predicted)]);
+  if (!animate && svg.childElementCount === pos.length) {
+    [...svg.children].forEach((g, i) => g.setAttribute("transform", `translate(${pos[i][0]},${pos[i][1]})`)); return; }
+  svg.innerHTML = pos.map(([x, y], i) => `<g class="ret" data-i="${i}" transform="translate(${x},${y})"><g class="in">
+    <circle class="ring" r="9"/><circle class="core" r="2.6"/>
+    <line x1="-15" x2="-11"/><line x1="11" x2="15"/><line y1="-15" y2="-11"/><line y1="11" y2="15"/>
+    <text x="12" y="-10">${i + 1}</text></g></g>`).join("");
+  if (still || !animate) return;
+  // The one orchestrated moment: the map settles in, then the agent's picks lock on, one by one.
+  const tl = gsap.timeline();
+  tl.from("#map", {opacity:0, duration:.7, ease:"power2.out"});
+  [...svg.querySelectorAll(".ret .in")].forEach((el, i) => {
+    tl.fromTo(el, {scale:3, rotation:-90, opacity:0, transformOrigin:"50% 50%"},
+                  {scale:1, rotation:0, opacity:1, duration:.6, ease:"expo.out"}, i === 0 ? ">-.1" : ">-.25");
+    tl.fromTo(`.next[data-i="${i}"]`, {backgroundColor:"rgba(46,75,255,.10)"}, {backgroundColor:"rgba(46,75,255,0)", duration:1.1, clearProps:"backgroundColor"}, "<");
+  });
+}
+
+function drawNextList() {
+  const P = plan, F = P.features, sug = P.suggestions, maxEI = Math.max(...sug.map(s => s.expected_improvement), 1e-12);
+  $("next-hint").textContent = "Ranked by how much each run is expected to improve on the best result so far.";
+  $("next").innerHTML = sug.map((s, i) => `<div class="next" data-i="${i}">
+    <div class="rank">${i + 1}</div>
+    <div class="set num">${F.map(f => `<span>${esc(f)}</span> ${num(s[f])}`).join("&ensp;")}</div>
+    <div class="pred num">Expected ${esc(P.target)} <b>${num(s.predicted)}</b> ± ${num(s.uncertainty_1sd)}</div>
+    <div class="gain" style="width:${Math.max(6, 100 * s.expected_improvement / maxEI)}%"></div></div>`).join("");
+  $("next").onmouseover = e => lightUp(e.target.closest(".next")); $("next").onmouseleave = () => lightUp(null);
+}
+function lightUp(row) {
+  document.querySelectorAll(".next, .ret").forEach(el => el.classList.remove("lit"));
+  if (!row) return; row.classList.add("lit");
+  const r = document.querySelector(`.ret[data-i="${row.dataset.i}"]`); if (!r) return; r.classList.add("lit");
+  if (!still) gsap.fromTo(r.querySelector(".in"), {scale:1.35}, {scale:1, duration:.4, ease:"back.out(3)", transformOrigin:"50% 50%"});
+}
+
+function drawBest() {
+  const P = plan, T = P.target, maxi = P.direction !== "minimize"; let best = maxi ? -Infinity : Infinity;
+  const curve = P.observed.map(o => (best = maxi ? Math.max(best, o[T]) : Math.min(best, o[T])));
+  Plotly.react("best", [{y:P.observed.map(o => o[T]), mode:"markers", marker:{size:4, color:"rgba(100,107,120,.35)"}, hovertemplate:"experiment %{x}<br>%{y:.4g}<extra></extra>"},
+    {y:curve, mode:"lines", line:{color:ACCENT, width:2.2, shape:"hv"}, hovertemplate:"best after %{x} experiments: %{y:.4g}<extra></extra>"}],
+    {...BASE(), margin:{l:28, r:4, t:4, b:4}, xaxis:{...AX, visible:false},
+     yaxis:{...AX, showgrid:false, showline:false, nticks:2, tickfont:{size:10, color:"#9AA0AC"}}}, CFG);
+}
+
+function startOrbit() { if (still) return; let a = -.75;
+  const step = () => { a += .0035; Plotly.relayout("map", {"scene.camera.eye":{x:2.2 * Math.cos(a), y:2.2 * Math.sin(a), z:.9}}); orbit = requestAnimationFrame(step); };
+  orbit = requestAnimationFrame(step); }
+function stopOrbit() { if (orbit) cancelAnimationFrame(orbit); orbit = null; }
+$("views").onclick = e => { const b = e.target.closest("button"); if (!b || b.dataset.v === view) return; view = b.dataset.v;
+  document.querySelectorAll("#views button").forEach(x => x.setAttribute("aria-pressed", x === b));
+  draw(view === "map"); };
+
+/* ---- actions ------------------------------------------------------------------------------- */
+async function run(e) { e.preventDefault();
+  const r = await api("/api/runs", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({goal:$("goal").value, role})});
+  selected = r.run_id; memo.runs = null; toast("Sent to the agents"); refresh(); }
+async function decide(id, decision) {
+  const card = $("ap-" + id); if (card && !still) await gsap.to(card, {opacity:0, height:0, marginBottom:0, padding:0, duration:.3});
+  await api(`/api/approvals/${id}`, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({decision})});
+  toast(decision === "approve" ? "Approved" : "Rejected"); memo.ap = null; refresh(); }
+async function sync() { const r = await api("/api/sync", {method:"POST"});
+  toast(r.changes.length ? `${r.changes.length} new or changed file${r.changes.length > 1 ? "s" : ""}` : "No new data"); refresh(); }
+function pick(id) { selected = id; memo.runs = null; refresh(); }
+function prefill() { $("goal").value = "Check the latest results for problems, then propose the 3 experiments most worth running next, with reasons.";
+  setRole("scientist"); $("goal").focus(); }
+function setRole(n) { if (!roles[n]) return; role = n;
+  document.querySelectorAll(".role").forEach(b => b.setAttribute("aria-pressed", b.dataset.r === n)); $("role-desc").textContent = roles[n].description; }
+async function loadRoles() { roles = await api("/api/agents");
+  $("roles").innerHTML = Object.keys(roles).map(n => `<button type="button" class="role" data-r="${esc(n)}" aria-pressed="false">${esc(n)}</button>`).join("");
+  $("roles").onclick = e => { const b = e.target.closest(".role"); if (b) setRole(b.dataset.r); };
+  setRole(roles[role] ? role : Object.keys(roles)[0]); }
+
+// Plotly's own "responsive" only follows window resizes; follow the containers instead.
+new ResizeObserver(([e]) => { if (!window.Plotly || !plan || !$("map")._fullLayout) return;
+  const {width, height} = e.contentRect; if (width && height) Plotly.relayout("map", {width, height}); })
+  .observe(document.querySelector(".plotwrap"));
+gsap.to("#scan i", {x:"360%", duration:1.2, repeat:-1, yoyo:true, ease:"sine.inOut"});
+loadRoles(); refresh(); setInterval(refresh, 2000);
+addEventListener("load", () => { memo.plan = null; refresh(); });
+</script>
+
+<script type="module">
+/* Background: a slow pastel aurora across the top of the page (lilac, sky, blush), the light the glass blurs.
+   It flows faster while agents work. Delete this block to remove it. */
+import * as THREE from "/static/vendor/three.module.min.js";
+const still = matchMedia("(prefers-reduced-motion: reduce)").matches || new URLSearchParams(location.search).has("still");
+try {
+  const canvas = document.getElementById("bg");
+  const renderer = new THREE.WebGLRenderer({canvas, antialias:false, alpha:false});
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+  const scene = new THREE.Scene(), camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const uniforms = { t:{value:7}, res:{value:new THREE.Vector2(1, 1)} };
+  scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms,
+    vertexShader:"void main(){ gl_Position = vec4(position, 1.0); }",
+    fragmentShader:`
+      uniform float t; uniform vec2 res;
+      float blob(vec2 p, vec2 c, float r){ vec2 d = p - c; return exp(-dot(d, d) / r); }
+      void main(){
+        vec2 p = gl_FragCoord.xy / res; float ar = res.x / res.y; vec2 q = vec2(p.x * ar, p.y);
+        vec3 col = vec3(0.965, 0.969, 0.976);
+        vec3 lilac = vec3(0.784, 0.769, 1.0), sky = vec3(0.749, 0.890, 1.0), blush = vec3(1.0, 0.839, 0.910);
+        float top = smoothstep(0.05, 0.95, p.y);
+        col = mix(col, lilac, 0.95 * top * blob(q, vec2(ar * (0.22 + 0.12 * sin(t * 0.21)), 0.95 + 0.06 * cos(t * 0.17)), 0.22));
+        col = mix(col, sky,   0.90 * top * blob(q, vec2(ar * (0.62 + 0.10 * cos(t * 0.19)), 1.00 + 0.05 * sin(t * 0.23)), 0.20));
+        col = mix(col, blush, 0.85 * top * blob(q, vec2(ar * (0.90 + 0.08 * sin(t * 0.15)), 0.78 + 0.08 * sin(t * 0.13)), 0.16));
+        col = mix(col, lilac, 0.55 * blob(q, vec2(ar * (0.75 + 0.20 * sin(t * 0.11)), 0.18), 0.10));
+        gl_FragColor = vec4(col, 1.0);
+      }` })));
+  const size = () => { renderer.setSize(innerWidth, innerHeight, false);
+    uniforms.res.value.set(innerWidth * renderer.getPixelRatio(), innerHeight * renderer.getPixelRatio()); };
+  addEventListener("resize", size); size();
+  let energy = 0, target = 0, last = performance.now();
+  window.bgEnergy = v => target = v;
+  (function tick(now) {
+    if (!still) requestAnimationFrame(tick);
+    const dt = Math.min(.05, ((now || last) - last) / 1000); last = now || last;
+    energy += (target - energy) * .03; uniforms.t.value += dt * (.35 + energy * 2.2);
+    if (!document.hidden) renderer.render(scene, camera);
+  })();
+} catch (e) { /* no WebGL: the pearl background shows instead */ }
+</script>
+</body>
+</html>

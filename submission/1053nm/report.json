@@ -1,0 +1,63 @@
+{
+ "wavelength_nm": 1053,
+ "check": {
+  "violations": [],
+  "info": {
+   "R0_um": 753.64099,
+   "r_dt_um": 662.7133,
+   "layers": [
+    [
+     "DT",
+     662.713
+    ],
+    [
+     "W",
+     13.92
+    ],
+    [
+     "Be",
+     77.007
+    ]
+   ],
+   "pulse_energy_kJ": 1995.99554494,
+   "peak_TW": 320.699,
+   "pulse_end_ns": 14.9948,
+   "budget_kJ": 2000.0
+  }
+ },
+ "scoring_run": {
+  "status": "ok",
+  "score": 0.6930583551787195,
+  "violations": [],
+  "runtime_s": 118.6,
+  "metrics": {
+   "fidelity": "scoring",
+   "n_cells": 1007,
+   "nreduce": 3,
+   "peak_TW": 320.6987,
+   "pulse_end_ns": 14.9948,
+   "pulse_energy_kJ": 1995.9937881399999,
+   "R0_um": 753.6409404312293,
+   "m_dt_mg": 0.30479342556317895,
+   "notes": [],
+   "warnings": [
+    "peak intensity 4.49e+15 W/cm2 > 3e+14 (laser-plasma instabilities, not modelled by MULTI)"
+   ],
+   "score": 0.6930583551787195,
+   "t_peak_ns": 18.617,
+   "R_at_peak_um": 102.08,
+   "mass_fraction_at_peak": 0.9925082847211687,
+   "laser_kJ": 1998.5,
+   "absorbed_kJ": 545.65,
+   "absorbed_fraction": 0.2730297723292469,
+   "t_end_sim_ns": 100.06,
+   "frames": 1519,
+   "rho_max_g_cc": 281.99,
+   "peak_at_last_frame": false,
+   "line_rhor_at_peak": 0.4893,
+   "adiabat_at_peak": 2.3864,
+   "v_implo_max_kms": 68.465
+  }
+ },
+ "valid": true
+}

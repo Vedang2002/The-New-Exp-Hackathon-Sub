@@ -1,0 +1,151 @@
+[
+ {
+  "wavelength_nm": 351,
+  "runs": 222,
+  "model_cv_r2": 0.546,
+  "knobs": [
+   {
+    "knob": "tc_ns",
+    "words": "ramp timescale",
+    "share_pct": 74.8
+   },
+   {
+    "knob": "ablator_um",
+    "words": "Be shell thickness",
+    "share_pct": 9.5
+   },
+   {
+    "knob": "r_fuel_um",
+    "words": "fuel radius",
+    "share_pct": 6.9
+   },
+   {
+    "knob": "pusher_um",
+    "words": "tungsten thickness",
+    "share_pct": 4.6
+   },
+   {
+    "knob": "p0_TW",
+    "words": "ramp start power",
+    "share_pct": 2.9
+   },
+   {
+    "knob": "beta",
+    "words": "ramp steepness",
+    "share_pct": 1.0
+   },
+   {
+    "knob": "p_peak_TW",
+    "words": "peak power",
+    "share_pct": 0.3
+   }
+  ],
+  "family": "ramp + tungsten"
+ },
+ {
+  "wavelength_nm": 527,
+  "runs": 214,
+  "model_cv_r2": 0.471,
+  "knobs": [
+   {
+    "knob": "r_fuel_um",
+    "words": "fuel radius",
+    "share_pct": 40.6
+   },
+   {
+    "knob": "pusher_um",
+    "words": "tungsten thickness",
+    "share_pct": 23.4
+   },
+   {
+    "knob": "p_peak_TW",
+    "words": "peak power",
+    "share_pct": 15.5
+   },
+   {
+    "knob": "ablator_um",
+    "words": "Be shell thickness",
+    "share_pct": 6.1
+   },
+   {
+    "knob": "p2_frac",
+    "words": "step-2 power",
+    "share_pct": 4.4
+   },
+   {
+    "knob": "t2_ns",
+    "words": "step-2 duration",
+    "share_pct": 2.7
+   },
+   {
+    "knob": "p1_frac",
+    "words": "step-1 power",
+    "share_pct": 2.6
+   },
+   {
+    "knob": "t1_ns",
+    "words": "step-1 duration",
+    "share_pct": 2.6
+   },
+   {
+    "knob": "rise_ns",
+    "words": "rise time",
+    "share_pct": 2.0
+   }
+  ],
+  "family": "3-step + tungsten"
+ },
+ {
+  "wavelength_nm": 1053,
+  "runs": 230,
+  "model_cv_r2": -0.063,
+  "knobs": [
+   {
+    "knob": "t1_ns",
+    "words": "step-1 duration",
+    "share_pct": 64.8
+   },
+   {
+    "knob": "pusher_um",
+    "words": "tungsten thickness",
+    "share_pct": 11.7
+   },
+   {
+    "knob": "p1_frac",
+    "words": "step-1 power",
+    "share_pct": 9.1
+   },
+   {
+    "knob": "r_fuel_um",
+    "words": "fuel radius",
+    "share_pct": 6.3
+   },
+   {
+    "knob": "ablator_um",
+    "words": "Be shell thickness",
+    "share_pct": 4.5
+   },
+   {
+    "knob": "p2_frac",
+    "words": "step-2 power",
+    "share_pct": 1.5
+   },
+   {
+    "knob": "t2_ns",
+    "words": "step-2 duration",
+    "share_pct": 1.0
+   },
+   {
+    "knob": "p_peak_TW",
+    "words": "peak power",
+    "share_pct": 0.7
+   },
+   {
+    "knob": "rise_ns",
+    "words": "rise time",
+    "share_pct": 0.4
+   }
+  ],
+  "family": "3-step + tungsten"
+ }
+]

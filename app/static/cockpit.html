@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Compression Cockpit</title>
+<script src="/static/vendor/plotly.min.js"></script>
+<style>
+  @font-face { font-family:"Geist"; src:url(/static/vendor/fonts/geist-latin-wght-normal.woff2) format("woff2-variations");
+               font-weight:100 900; font-display:swap }
+  :root {
+    --pearl:#F6F7F9; --paper:#FFFFFF; --mist:#ECEEF3; --ink:#15171C; --slate:#646B78; --faint:#9AA0AC;
+    --accent:#2E4BFF; --accent-soft:rgba(46,75,255,.08); --crit:#E5484D; --high:#F76808; --ok:#16A34A;
+    --uv:#6E56CF; --green:#15803D; --ir:#B4232A;
+    --hair:rgba(21,23,28,.07); --lift:0 1px 2px rgba(21,23,28,.04), 0 12px 32px -12px rgba(21,23,28,.10);
+    --ui:"Geist", "Segoe UI", system-ui, sans-serif; --code:ui-monospace, "Cascadia Code", Consolas, monospace;
+  }
+  * { box-sizing:border-box } [hidden] { display:none !important }
+  body { margin:0; background:var(--pearl); color:var(--ink); font:400 15px/1.5 var(--ui); -webkit-font-smoothing:antialiased }
+  button { font:inherit; cursor:pointer } .num { font-variant-numeric:tabular-nums }
+  header { height:64px; display:flex; align-items:center; gap:18px; padding:0 28px }
+  .name { font-size:20px; font-weight:650; letter-spacing:-.02em }
+  .live { display:flex; align-items:center; gap:8px; color:var(--slate); font-size:13px }
+  .live i { width:8px; height:8px; border-radius:50%; background:var(--faint) } .live.on i { background:var(--ok) }
+  header a { margin-left:auto; color:var(--ink); text-decoration:none; font-size:14px; padding:8px 16px; border-radius:99px; background:var(--paper); box-shadow:var(--lift) }
+  main { padding:4px 28px 32px; display:grid; gap:18px; grid-template-columns:repeat(3, minmax(0,1fr)) }
+  .card { background:var(--paper); border-radius:22px; box-shadow:var(--lift); padding:18px 22px; min-width:0 }
+  .wl { position:relative; overflow:hidden }
+  .wl::before { content:""; position:absolute; left:0; top:0; bottom:0; width:5px; background:var(--c) }
+  .wl h2 { margin:0; font-size:15px; font-weight:600; color:var(--slate) } .wl h2 b { color:var(--c) }
+  .big { font-size:44px; font-weight:650; letter-spacing:-.03em; line-height:1.1; margin:6px 0 0 }
+  .big small { font-size:16px; color:var(--slate); font-weight:500; margin-left:6px }
+  .meta { color:var(--slate); font-size:13.5px; margin-top:4px }
+  .tag { display:inline-block; font-size:12px; font-weight:550; padding:2px 9px; border-radius:99px; background:var(--mist); color:var(--slate); margin-left:6px }
+  .tag.run { background:rgba(22,163,74,.1); color:var(--ok) }
+  .camps { margin-top:10px; font-size:13px; color:var(--slate); display:grid; gap:2px }
+  .camps div { display:flex; justify-content:space-between; gap:8px; cursor:pointer; padding:2px 6px; margin:0 -6px; border-radius:8px }
+  .camps div:hover { background:var(--pearl) }
+  .wide { grid-column:span 2 } .tall { min-height:420px }
+  h3 { margin:0 0 10px; font-size:16px; font-weight:600; display:flex; align-items:center; gap:10px }
+  h3 .views { margin-left:auto; display:flex; padding:3px; border-radius:99px; background:var(--mist) }
+  .views button { background:none; border:0; color:var(--slate); padding:4px 12px; font-size:13px; border-radius:99px }
+  .views button[aria-pressed="true"] { background:var(--paper); color:var(--ink); box-shadow:0 1px 3px rgba(21,23,28,.12) }
+  .chart { height:340px } .chart.small { height:220px }
+  .hint { color:var(--slate); font-size:13px; margin:-4px 0 10px }
+  textarea { width:100%; min-height:84px; resize:vertical; padding:12px 14px; border-radius:14px; border:0; background:var(--pearl); color:var(--ink); font:inherit; font-size:15px }
+  textarea:focus { outline:none; box-shadow:0 0 0 3px var(--accent-soft) }
+  .go { width:100%; margin-top:10px; padding:11px; border:0; border-radius:99px; background:var(--ink); color:#fff; font-weight:550 }
+  #trace { margin-top:12px; max-height:300px; overflow:auto; font-size:13.5px }
+  .st { padding:6px 0; border-top:1px solid var(--hair) } .st b { font-weight:600 } .st.tool_call b { color:var(--accent) }
+  .st pre { margin:3px 0 0; font:12px/1.45 var(--code); color:#3B404B; white-space:pre-wrap; word-break:break-word; max-height:4.4em; overflow:hidden; cursor:pointer }
+  .st pre.open { max-height:none } .st.think pre { font:13.5px/1.5 var(--ui); color:var(--ink); max-height:none }
+  .ask { background:var(--accent-soft); border-radius:14px; padding:12px 14px; margin-top:10px }
+  .ask b { display:block } .ask p { margin:2px 0 8px; color:var(--slate); font-size:13px }
+  .ask pre { margin:0 0 10px; font:12px/1.4 var(--code); white-space:pre-wrap; max-height:100px; overflow:auto }
+  .ask .row { display:flex; gap:8px } .ask button { flex:1; border:0; border-radius:99px; padding:8px }
+  .yes { background:var(--ink); color:#fff } .no { background:var(--paper) }
+  table { width:100%; border-collapse:collapse; font-size:14px }
+  th { text-align:left; font-weight:550; color:var(--slate); font-size:12.5px; padding:6px 8px; border-bottom:1px solid var(--hair) }
+  td { padding:7px 8px; border-bottom:1px solid var(--hair) } td.r, th.r { text-align:right }
+  tbody tr { cursor:pointer } tbody tr:hover { background:var(--pearl) } tbody tr.sel { background:var(--accent-soft) }
+  .s-ok { color:var(--ok) } .s-invalid { color:var(--high) } .s-failed { color:var(--crit) } .s-pending { color:var(--accent) }
+  .tablewrap { max-height:440px; overflow:auto }
+  select { font:inherit; font-size:13px; border:0; background:var(--mist); border-radius:99px; padding:4px 10px; margin-left:auto }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:12px }
+  .kv { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:10px; margin:10px 0 }
+  .kv div { background:var(--pearl); border-radius:12px; padding:8px 10px } .kv small { display:block; color:var(--slate); font-size:11.5px }
+  .kv b { font-size:17px; font-weight:600 }
+  .warn { color:var(--high); font-size:13px; margin:2px 0 } .none { color:var(--faint); font-size:13.5px }
+  .params { font:12.5px/1.6 var(--code); color:#3B404B }
+  @media (max-width:1100px) { main { grid-template-columns:1fr } .wide { grid-column:auto } .grid2, .kv { grid-template-columns:1fr 1fr } }
+</style>
+</head>
+<body>
+<header>
+  <div class="name">Compression cockpit</div>
+  <div class="live" id="live"><i></i><span id="live-t">connecting</span></div>
+  <a href="/">Agent Lab</a>
+</header>
+<main>
+  <section class="card wl" style="--c:var(--uv)" id="wl-351"></section>
+  <section class="card wl" style="--c:var(--green)" id="wl-527"></section>
+  <section class="card wl" style="--c:var(--ir)" id="wl-1053"></section>
+
+  <section class="card wide">
+    <h3><span id="chart-title">Best compression found vs simulations run</span>
+      <span class="views"><button aria-pressed="true" data-v="progress">Best per laser</button><button aria-pressed="false" data-v="all">All campaigns</button><button aria-pressed="false" data-v="bench">Search method test</button></span></h3>
+    <p class="hint" id="chart-hint">One line per laser wavelength: the best rhoR found so far across every search, in the order the simulations ran. Dots mark where a new design idea took the lead.</p>
+    <div class="chart" id="progress"></div>
+  </section>
+
+  <section class="card">
+    <h3>State your hypothesis</h3>
+    <p class="hint">In plain words. The physicist agent turns it into a simulation campaign and asks before spending big compute.</p>
+    <form onsubmit="ask(event)">
+      <textarea id="goal" placeholder="e.g. The smooth ramp pulse that won at 351 nm should also beat the 3-step pulse at 527 nm, because a gradually rising pressure keeps the fuel colder."></textarea>
+      <button class="go">Test this hypothesis</button>
+    </form>
+    <div id="approvals"></div>
+    <div id="trace"></div>
+  </section>
+
+  <section class="card wide">
+    <h3>Leaderboard <select id="filter" onchange="memo.runs=null; refresh()"><option value="">all campaigns</option></select></h3>
+    <div class="tablewrap"><table>
+      <thead><tr><th>#</th><th>campaign</th><th class="r">λ nm</th><th class="r">rhoR g/cm²</th><th>result</th><th>proposed by</th><th>resolution</th><th class="r">time s</th></tr></thead>
+      <tbody id="board"></tbody></table></div>
+  </section>
+
+  <section class="card" id="detail"><h3>Design</h3><p class="none">Click a design in the leaderboard.</p></section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const api = (p, o) => fetch(p, o).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); });
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const COLOR = {351:"#6E56CF", 527:"#15803D", 1053:"#B4232A"};
+const RESULT = {ok:"valid", invalid:"broke a rule", failed:"crashed", pending:"simulating"};
+const TOOLWORD = {fusion_leaderboard:"Read leaderboard", fusion_run_details:"Read design", fusion_start_campaign:"Start campaign",
+  fusion_run_designs:"Simulate designs", fusion_robustness:"Robustness check", fusion_rerun_top:"Re-run best at scoring resolution",
+  record_finding:"Record finding", delegate:"Hand over"};
+const f3 = v => v == null ? "–" : Number(v).toFixed(3);
+const memo = {}; let view = "progress", selRun = null, agentRun = null, camps = [];
+const LAYOUT = {margin:{l:52,r:12,t:8,b:40}, paper_bgcolor:"rgba(0,0,0,0)", plot_bgcolor:"rgba(0,0,0,0)",
+  font:{family:"Geist, Segoe UI, sans-serif", size:13, color:"#15171C"}, legend:{orientation:"h", y:-0.2},
+  xaxis:{gridcolor:"#ECEEF3", zeroline:false}, yaxis:{gridcolor:"#ECEEF3", zeroline:false}};
+const CFG = {displayModeBar:false, responsive:true};
+const changed = (k, v) => { const s = JSON.stringify(v); if (memo[k] === s) return false; memo[k] = s; return true; };
+
+async function refresh() {
+  try {
+    camps = await api("/api/fusion/campaigns");
+    $("live").className = "live on"; $("live-t").textContent = "live · updated " + new Date().toLocaleTimeString();
+  } catch (e) { $("live").className = "live"; $("live-t").textContent = "offline"; return; }
+  if (changed("camps", camps)) { drawCards(); drawFilter(); if (view !== "bench") drawProgress(); }
+  const c = $("filter").value;
+  const rows = await api(`/api/fusion/runs?limit=60${c ? "&campaign=" + encodeURIComponent(c) : ""}`);
+  if (changed("runs", rows)) drawBoard(rows);
+  await refreshAgent();
+}
+
+function drawCards() {
+  for (const wl of [351, 527, 1053]) {
+    const cs = camps.filter(c => c.wavelength_nm === wl);
+    const best = cs.filter(c => c.best_score != null).sort((a, b) => b.best_score - a.best_score)[0];
+    const n = k => cs.reduce((s, c) => s + c.counts[k], 0);
+    const running = cs.some(c => c.running);
+    $("wl-" + wl).innerHTML = `<h2><b>${wl} nm</b> · ${{351:"1.0",527:"1.5",1053:"2.0"}[wl]} MJ
+        <span class="tag ${running ? "run" : ""}">${running ? "simulating" : "idle"}</span></h2>
+      <div class="big num">${best ? f3(best.best_score) : "–"}<small>g/cm² best rhoR</small></div>
+      <div class="meta num">${cs.reduce((s, c) => s + c.runs, 0)} simulations · ${n("ok")} valid · ${n("invalid")} broke a rule · ${n("failed")} crashed${n("pending") ? ` · ${n("pending")} running now` : ""}</div>
+      ${best ? `<div class="meta">best: design #${best.best_run} in <b>${esc(best.campaign)}</b>${best.best_scoring != null ? ` · exact re-run ${f3(best.best_scoring)}` : ""}</div>` : ""}
+      <div class="camps">${cs.map(c => `<div onclick="pickCampaign('${esc(c.campaign)}')"><span>${esc(c.campaign)}${c.running ? " ●" : ""}</span><span class="num">${c.runs} runs · ${f3(c.best_score)}</span></div>`).join("")}</div>`;
+  }
+}
+function drawFilter() {
+  const cur = $("filter").value;
+  $("filter").innerHTML = `<option value="">all campaigns</option>` + camps.map(c => `<option ${c.campaign === cur ? "selected" : ""}>${esc(c.campaign)}</option>`).join("");
+}
+function pickCampaign(c) { $("filter").value = c; memo.runs = null; refresh(); }
+
+// plain-language design family from the campaign name
+const FAMILY = n => /^rp/.test(n) ? "ramp + tungsten" : /^(pw|pusher)/.test(n) ? "3-step + tungsten" : /^al/.test(n) ? "aluminium ablator"
+  : /ramp/.test(n) ? "ramp pulse" : /^w\d/.test(n) ? "3-step pulse" : "exploration";
+async function drawProgress() {
+  const yax = {...LAYOUT.yaxis, title:"best rhoR (g/cm²)", rangemode:"tozero"};
+  if (view === "progress") {  // whole journey per wavelength: every simulation across all campaigns, in run order
+    const j = await api("/api/fusion/journey");
+    const traces = [], notes = [];
+    for (const wl of [351, 527, 1053]) {
+      const d = j[wl]; if (!d || !d.n.length) continue;
+      traces.push({x:d.n, y:d.best, name:`${wl} nm · now ${f3(d.final)} (${d.family})`, mode:"lines",
+        line:{shape:"hv", width:3.5, color:COLOR[wl]}});
+      traces.push({x:d.milestones.map(m => m.n), y:d.milestones.map(m => m.best), mode:"markers", showlegend:false,
+        marker:{size:9, color:COLOR[wl], line:{color:"#fff", width:1.5}},
+        text:d.milestones.map(m => `${m.family}: ${f3(m.from)} → ${f3(m.best)}`), hoverinfo:"text"});
+      d.milestones.filter(m => m.best - m.from > 0.04).forEach(m => notes.push({x:m.n, y:m.best, text:m.family,
+        showarrow:true, arrowhead:0, ax:0, ay:-22, font:{size:11, color:COLOR[wl]}}));
+    }
+    Plotly.react("progress", traces, {...LAYOUT, annotations:notes, xaxis:{...LAYOUT.xaxis, title:"simulations run at that wavelength"}, yaxis:yax}, CFG);
+    return;
+  }
+  const traces = camps.filter(c => c.curve.length).map(c => ({x:c.curve.map(p => p[0]), y:c.curve.map(p => p[1]), name:c.campaign,
+    mode:"lines", line:{shape:"hv", width:1.8, color:COLOR[c.wavelength_nm], dash:c.method === "random" ? "dot" : "solid"}, opacity:0.75}));
+  Plotly.react("progress", traces, {...LAYOUT, xaxis:{...LAYOUT.xaxis, title:"simulations run"}, yaxis:yax}, CFG);
+}
+async function drawBench() {
+  const b = await api("/api/fusion/benchmark");
+  const label = {bo:"Bayesian optimisation", random:"random search"}, col = {bo:"#2E4BFF", random:"#F76808"};
+  const traces = [];
+  for (const [m, c] of Object.entries(b.curves || {})) {
+    traces.push({x:c.n_runs, y:c.max, mode:"lines", line:{width:0}, showlegend:false, hoverinfo:"skip"});
+    traces.push({x:c.n_runs, y:c.min, mode:"lines", line:{width:0}, fill:"tonexty", fillcolor:col[m] + "22", showlegend:false, hoverinfo:"skip"});
+    traces.push({x:c.n_runs, y:c.mean, name:`${label[m] || m} (mean of ${b.seeds} seeds)`, mode:"lines", line:{width:3, color:col[m]}});
+  }
+  Plotly.react("progress", traces, {...LAYOUT, xaxis:{...LAYOUT.xaxis, title:"simulations run"}, yaxis:{...LAYOUT.yaxis, title:"best score found"}}, CFG);
+  $("chart-hint").textContent = b.final_mean_best ? `Test function (not physics), same budget: after ${b.budget} simulations the model-guided search reaches ${f3(b.final_mean_best.bo)} vs ${f3(b.final_mean_best.random)} for random. Band = best/worst seed.` : "No benchmark yet: run python -m fusion.benchmark";
+}
+document.querySelectorAll(".views button").forEach(b => b.onclick = () => {
+  view = b.dataset.v; document.querySelectorAll(".views button").forEach(x => x.setAttribute("aria-pressed", x === b));
+  if (view === "bench") { $("chart-title").textContent = "Does the search method matter?"; drawBench(); }
+  else { $("chart-title").textContent = "Best compression found vs simulations run";
+         $("chart-hint").textContent = view === "progress"
+           ? "One line per laser wavelength: the best rhoR found so far across every search, in the order the simulations ran. Dots mark where a new design idea took the lead."
+           : "Every campaign, coloured by wavelength (purple 351 nm, green 527 nm, red 1053 nm)."; drawProgress(); }
+});
+
+function drawBoard(rows) {
+  $("board").innerHTML = rows.map((r, i) => `<tr class="${r.id === selRun?.id ? "sel" : ""}" onclick="openRun('${esc(r.campaign)}', ${r.id})">
+    <td class="num">${r.id}</td><td>${esc(r.campaign)}</td><td class="r num">${r.wavelength_nm}</td><td class="r num"><b>${f3(r.score)}</b></td>
+    <td class="s-${r.status}">${RESULT[r.status] || r.status}</td><td>${esc(r.proposed_by)}</td><td>${r.fidelity === "scoring" ? "exact" : "coarse"}</td>
+    <td class="r num">${r.runtime_s != null ? r.runtime_s.toFixed(0) : "–"}</td></tr>`).join("") || `<tr><td colspan="8" class="none">No simulations yet.</td></tr>`;
+}
+
+async function openRun(campaign, id) {
+  const d = await api(`/api/fusion/run/${encodeURIComponent(campaign)}/${id}`);
+  selRun = d; memo.runs = null;
+  const m = d.metrics || {}, p = d.params || {};
+  const kv = [["rhoR", f3(d.score), "g/cm²"], ["peak compression at", m.t_peak_ns?.toFixed(2), "ns"], ["radius at peak", m.R_at_peak_um?.toFixed(0), "µm"],
+    ["absorbed", m.absorbed_fraction != null ? (100 * m.absorbed_fraction).toFixed(0) : null, "%"], ["laser energy", m.laser_kJ?.toFixed(0), "kJ"],
+    ["adiabat at peak", m.adiabat_at_peak?.toFixed(1), ""], ["max density", m.rho_max_g_cc?.toFixed(1), "g/cc"], ["implosion velocity", m.v_implo_max_kms?.toFixed(0), "km/s"]];
+  $("detail").innerHTML = `<h3>Design #${d.id} <span class="tag">${esc(d.campaign)}</span><span class="tag s-${d.status}">${RESULT[d.status] || d.status}</span></h3>
+    <div class="params">${Object.entries(p).filter(([k]) => k !== "wavelength_nm").map(([k, v]) => `${k}=${typeof v === "number" ? +v.toPrecision(4) : esc(v)}`).join(" · ")}</div>
+    <div class="kv">${kv.map(([k, v, u]) => `<div><small>${k}</small><b class="num">${v ?? "–"}</b> ${u}</div>`).join("")}</div>
+    ${(d.violations || []).map(v => `<p class="warn">Rule: ${esc(v)}</p>`).join("")}
+    ${(d.warnings || []).map(v => `<p class="warn">Physics warning: ${esc(v)}</p>`).join("")}
+    <div class="grid2"><div class="chart small" id="pulse"></div><div class="chart small" id="rhor"></div></div>
+    ${d.pulse ? `<p class="hint num">Pulse: ${d.pulse.total_energy_kJ} kJ, peak ${(+d.pulse.peak_TW).toFixed(0)} TW, ends at ${(+d.pulse.end_ns).toFixed(2)} ns</p>` : ""}`;
+  const small = {...LAYOUT, margin:{l:48,r:8,t:28,b:36}, showlegend:false};
+  if (d.pulse) Plotly.newPlot("pulse", [{x:d.pulse.t_ns, y:d.pulse.p_TW, mode:"lines", line:{color:COLOR[d.wavelength_nm], width:2.5}, fill:"tozeroy", fillcolor:COLOR[d.wavelength_nm] + "18"}],
+    {...small, title:{text:"laser power P(t)", font:{size:13}}, xaxis:{...LAYOUT.xaxis, title:"ns"}, yaxis:{...LAYOUT.yaxis, title:"TW"}}, CFG);
+  else $("pulse").innerHTML = `<p class="none">No pulse recorded.</p>`;
+  const s = d.rhoR_series;
+  if (s) Plotly.newPlot("rhor", [{x:s.t_ns, y:s.rhoR, mode:"lines", line:{color:"#15171C", width:2}},
+      {x:[s.t_at_peak_ns], y:[s.peak_rhoR], mode:"markers", marker:{size:9, color:"#2E4BFF"}}],
+    {...small, title:{text:"areal density rhoR(t)", font:{size:13}}, xaxis:{...LAYOUT.xaxis, title:"ns"}, yaxis:{...LAYOUT.yaxis, title:"g/cm²"}}, CFG);
+  else $("rhor").innerHTML = `<p class="none">No rhoR history for this run.</p>`;
+}
+
+// ---- physicist agent: hypothesis -> campaign, with approvals -----------------------------------
+async function ask(e) {
+  e.preventDefault();
+  const box = $("goal"), btn = document.querySelector(".go");
+  if (!box.value.trim()) box.value = box.placeholder.replace(/^e\.g\.\s*/, "");  // empty box: use the example
+  const goal = box.value.trim();
+  btn.disabled = true; btn.textContent = "Agent is planning…";
+  $("trace").innerHTML = `<p class="none">Starting the physicist agent…</p>`;
+  try {
+    const r = await api("/api/runs", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({goal, role:"physicist"})});
+    agentRun = r.run_id; memo.trace = null; refreshAgent();
+  } catch (err) {
+    $("trace").innerHTML = `<p class="none">Could not start the agent (${esc(String(err.message || err))}). Is the app running?</p>`;
+  } finally {
+    btn.disabled = false; btn.textContent = "Test this hypothesis";
+  }
+}
+async function refreshAgent() {
+  const ap = (await api("/api/approvals")).filter(a => a.status === "pending" && a.tool.startsWith("fusion_"));
+  if (changed("ap", ap)) $("approvals").innerHTML = ap.map(a => { const i = JSON.parse(a.input); return `<div class="ask">
+      <b>${esc(TOOLWORD[a.tool] || a.tool)}: waiting for your approval</b><p>${esc(i.reason || a.reason || "")}</p>
+      <pre>${esc(JSON.stringify(Object.fromEntries(Object.entries(i).filter(([k]) => k !== "reason")), null, 1))}</pre>
+      <div class="row"><button class="yes" onclick="decide(${a.id},'approve')">Approve</button><button class="no" onclick="decide(${a.id},'reject')">Reject</button></div></div>`; }).join("");
+  if (!agentRun) return;
+  const r = await api(`/api/runs/${agentRun}`);
+  if (!changed("trace", [r.status, r.steps.length])) return;
+  $("trace").innerHTML = `<p class="hint">Agent: ${r.status === "running" ? "working…" : esc(r.status)}</p>` + r.steps.map(st => {
+    const body = st.payload.length > 1500 ? st.payload.slice(0, 1500) + " …" : st.payload;
+    const title = st.kind === "goal" ? "Hypothesis" : st.kind === "think" ? "Thinking" : st.kind === "tool_call" ? (TOOLWORD[st.name] || st.name)
+      : st.kind === "tool_result" ? "Result: " + (TOOLWORD[st.name] || st.name) : st.kind === "human" ? "You: " + st.name : st.kind + " " + st.name;
+    return `<div class="st ${st.kind}"><b>${esc(title)}</b><pre onclick="this.classList.toggle('open')">${esc(body)}</pre></div>`; }).join("");
+  $("trace").scrollTop = $("trace").scrollHeight;
+}
+async function decide(id, decision) {
+  await api(`/api/approvals/${id}`, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({decision})});
+  memo.ap = null; memo.trace = null; refresh();
+}
+// after a page reload, show the latest physicist agent run again
+api("/api/runs").then(rs => { const p = (rs || []).find(r => r.role === "physicist"); if (p && !agentRun) agentRun = p.id; })
+  .catch(() => {}).finally(() => { refresh(); setInterval(refresh, 5000); });
+</script>
+</body>
+</html>

@@ -1,0 +1,130 @@
+{
+ "_comment": "Ramp pulse (Kidder-type) + dense tungsten pusher layer between DT and Be ablator. Select with FUSION_SPACE=fusion/space_ramp_pusher.json.",
+ "params": {
+  "r_fuel_um": {
+   "type": "float",
+   "low": 400,
+   "high": 1600
+  },
+  "ablator_material": {
+   "type": "cat",
+   "choices": [
+    "Be",
+    "Al",
+    "C"
+   ]
+  },
+  "ablator_um": {
+   "type": "float",
+   "low": 20,
+   "high": 400,
+   "log": true
+  },
+  "pulse_family": {
+   "type": "cat",
+   "choices": [
+    "ramp"
+   ]
+  },
+  "p_peak_TW": {
+   "type": "float",
+   "low": 70,
+   "high": 330
+  },
+  "p0_TW": {
+   "type": "float",
+   "low": 0.3,
+   "high": 150,
+   "log": true
+  },
+  "tc_ns": {
+   "type": "float",
+   "low": 3,
+   "high": 16
+  },
+  "beta": {
+   "type": "float",
+   "low": 0.5,
+   "high": 4
+  },
+  "pusher_material": {
+   "type": "cat",
+   "choices": [
+    "W"
+   ]
+  },
+  "pusher_um": {
+   "type": "float",
+   "low": 0.5,
+   "high": 40,
+   "log": true
+  }
+ },
+ "wavelengths": {
+  "351": {
+   "energy_MJ": 1.0,
+   "overrides": {
+    "p_peak_TW": {
+     "low": 70
+    },
+    "ablator_material": {
+     "fix": "Be"
+    },
+    "pulse_family": {
+     "fix": "ramp"
+    },
+    "pusher_material": {
+     "fix": "W"
+    }
+   }
+  },
+  "527": {
+   "energy_MJ": 1.5,
+   "overrides": {
+    "p_peak_TW": {
+     "low": 100
+    },
+    "ablator_material": {
+     "fix": "Be"
+    },
+    "pulse_family": {
+     "fix": "ramp"
+    },
+    "pusher_material": {
+     "fix": "W"
+    }
+   }
+  },
+  "1053": {
+   "energy_MJ": 2.0,
+   "overrides": {
+    "p_peak_TW": {
+     "low": 140
+    },
+    "ablator_material": {
+     "fix": "Be"
+    },
+    "pulse_family": {
+     "fix": "ramp"
+    },
+    "pusher_material": {
+     "fix": "W"
+    }
+   }
+  }
+ },
+ "limits": {
+  "max_power_TW": 330,
+  "laser_window_ns": [
+   0,
+   15
+  ],
+  "energy_fraction": 0.998
+ },
+ "robustness_params": [
+  "p_peak_TW",
+  "p0_TW",
+  "tc_ns",
+  "beta"
+ ]
+}
